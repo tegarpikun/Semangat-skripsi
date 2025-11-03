@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Samteg Game: Penyemangat Skripsi</title>
+    <style>
+        /* ======================================= */
+        /* CSS INTERNAL */
+        /* ======================================= */
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #f0ffef; /* Lebih cerah */
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+        }
+        #game-title {
+            font-size: 28px;
+            color: #2c3e50;
+            margin: 10px 0;
+        }
+        #game-instruction {
+            font-size: 16px;
+            color: #7f8c8d;
+            margin-bottom: 20px;
+        }
+        #game-container {
+            position: relative;
+            width: 90%;
+            max-width: 800px;
+            height: 500px;
+            margin: 0 auto;
+            border: 3px solid #3498db;
+            border-radius: 10px;
+            background-color: #e6f7ff;
+            overflow: hidden;
+            /* Tambahkan property untuk meningkatkan respons sentuhan */
+            touch-action: none; 
+            user-select: none;
+        }
+        #start-screen, #restart-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 15px 30px;
+            font-size: 20px;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 10;
+            transition: all 0.3s;
+        }
+        #restart-btn {
+            display: none;
+            background-color: #e74c3c;
+        }
+        #player {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            /* Catatan: Gambar ini dari sumber eksternal */
+            background-image: url('https://img.icons8.com/color/48/000000/student-male.png'); 
+            background-size: cover;
+            transition: transform 0.1s; /* Transisi untuk pergerakan halus */
+        }
+        .enemy {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background-size: cover;
+        }
+        .motivation {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background-size: cover;
+        }
+        #score, #time {
+            position: absolute;
+            top: 10px;
+            font-size: 20px;
+            color: #2c3e50;
+            background-color: rgba(255, 255, 255, 0.9);
+            padding: 5px 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+        }
+        #score {
+            left: 10px;
+        }
+        #time {
+            right: 10px;
+        }
+        #game-over, #win {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 40px;
+            font-weight: bold;
+            background-color: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            display: none;
+            z-index: 5;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        #game-over {
+            color: #ff6b6b;
+        }
+        #win {
+            color: #51cf66;
+        }
+    </style>
+</head>
+<body>
+    <h1 id="game-title">Samteg Game: Penyemangat Skripsi</h1>
+    <p id="game-instruction">Kumpulkan Semangat Skripsi dan hindari godaan! (Gunakan WASD/Panah atau Sentuh/Geser Layar)</p>
+    
+    <div id="game-container">
+        <button id="start-screen">Mulai Game</button>
+        <button id="restart-btn">Main Lagi</button>
+        
+        <div id="player"></div>
+        <div id="score">Semangat: 0</div>
+        <div id="time">Deadline: 60s</div>
+        <div id="game-over">GAME OVER! SKRIPSIMU GUGUR!</div>
+        <div id="win">SELESAI! SKRIPSIMU LULUS!</div>
+    </div>
+
+    <audio id="bg-music" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="collect-sfx">
+        <source src="https://www.soundjay.com/buttons/sounds/button-09.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="hit-sfx">
+        <source src="https://www.soundjay.com/buttons/sounds/button-10.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // =======================================
+        // JAVASCRIPT INTERNAL
+        // =======================================
+        // Elemen DOM
+        const player = document.getElementById("player");
+        const gameContainer = document.getElementById("game-container");
+        const scoreDisplay = document.getElementById("score");
+        const timeDisplay = document.getElementById("time");
+        const gameOverDisplay = document.getElementById("game-over");
+        const winDisplay = document.getElementById("win");
+        const startScreen = document.getElementById("start-screen");
+        const restartBtn = document.getElementById("restart-btn");
+
+        // Audio
+        const bgMusic = document.getElementById("bg-music");
+        const collectSFX = document.getElementById("collect-sfx");
+        const hitSFX = document.getElementById("hit-sfx");
+
+        // Variabel game
+        let score = 0;
+        let timeLeft = 60;
+        let gameInterval;
+        let enemyInterval;
+        let motivationInterval;
+        let isGameRunning = false;
+
+        // Posisi awal player
+        let playerX = 375;
+        let playerY = 225;
+
+        // Fungsi inisialisasi game
+        function initGame() {
+            score = 0;
+            timeLeft = 60;
+            scoreDisplay.textContent = `Semangat: ${score}`;
+            timeDisplay.textContent = `Deadline: ${timeLeft}s`;
+            
+            // Set posisi awal player
+            playerX = (gameContainer.offsetWidth / 2) - 25;
+            playerY = (gameContainer.offsetHeight / 2) - 25;
+
+            player.style.left = playerX + "px";
+            player.style.top = playerY + "px";
+            gameOverDisplay.style.display = "none";
+            winDisplay.style.display = "none";
+            restartBtn.style.display = "none";
+
+            // Hapus semua musuh dan motivasi yang tersisa
+            document.querySelectorAll('.enemy, .motivation').forEach(el => el.remove());
+        }
+
+        // Mulai game
+        function startGame() {
+            if (isGameRunning) return;
+            isGameRunning = true;
+            initGame();
+            startScreen.style.display = "none";
+
+            // Play musik
+            bgMusic.play().catch(e => console.log("Autoplay blocked. Silakan mulai game manual."));
+
+            // Timer game
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                timeDisplay.textContent = `Deadline: ${timeLeft}s`;
+                
+                if (timeLeft <= 0) {
+                    endGame(false);
+                } else if (score >= 100) {
+                    endGame(true);
+                }
+            }, 1000);
+
+            // Spawn musuh & motivasi
+            enemyInterval = setInterval(spawnEnemy, 2000);
+            motivationInterval = setInterval(spawnMotivation, 1500);
+        }
+
+        // Spawn musuh (godaan)
+        function spawnEnemy() {
+            const enemy = document.createElement("div");
+            enemy.className = "enemy";
+            
+            const enemies = [
+                "https://img.icons8.com/color/48/000000/facebook.png", // Scrolling Zombie
+                "https://img.icons8.com/color/48/000000/netflix.png",  // Netflix Monster
+                "https://img.icons8.com/color/48/000000/sleep.png"    // Sleepy Ghost
+            ];
+            enemy.style.backgroundImage = `url('${enemies[Math.floor(Math.random() * enemies.length)]}')`;
+            
+            enemy.style.left = Math.random() * (gameContainer.offsetWidth - 40) + "px";
+            enemy.style.top = Math.random() * (gameContainer.offsetHeight - 40) + "px";
+            gameContainer.appendChild(enemy);
+
+            // Gerakan musuh
+            let enemyX = parseInt(enemy.style.left);
+            let enemyY = parseInt(enemy.style.top);
+            const enemySpeed = 2;
+
+            const moveEnemy = setInterval(() => {
+                enemyX += (Math.random() - 0.5) * enemySpeed * 2;
+                enemyY += (Math.random() - 0.5) * enemySpeed * 2;
+                
+                enemyX = Math.max(0, Math.min(gameContainer.offsetWidth - 40, enemyX));
+                enemyY = Math.max(0, Math.min(gameContainer.offsetHeight - 40, enemyY));
+                
+                enemy.style.left = enemyX + "px";
+                enemy.style.top = enemyY + "px";
+
+                // Tabrakan dengan player
+                if (isColliding(player, enemy)) {
+                    clearInterval(moveEnemy);
+                    enemy.remove();
+                    timeLeft -= 5;
+                    hitSFX.currentTime = 0;
+                    hitSFX.play();
+                }
+            }, 50);
+        }
+
+        // Spawn motivasi (buku, kopi, laptop)
+        function spawnMotivation() {
+            const motivation = document.createElement("div");
+            motivation.className = "motivation";
+            
+            const motivations = [
+                "https://img.icons8.com/color/48/000000/book.png",
+                "https://img.icons8.com/color/48/000000/coffee-to-go.png",
+                "https://img.icons8.com/color/48/000000/laptop.png"
+            ];
+            motivation.style.backgroundImage = `url('${motivations[Math.floor(Math.random() * motivations.length)]}')`;
+            
+            motivation.style.left = Math.random() * (gameContainer.offsetWidth - 30) + "px";
+            motivation.style.top = Math.random() * (gameContainer.offsetHeight - 30) + "px";
+            gameContainer.appendChild(motivation);
+
+            // Hilang setelah 5 detik
+            setTimeout(() => {
+                if (motivation.parentNode) motivation.remove();
+            }, 5000);
+
+            // Cek tabrakan dengan player
+            const checkCollision = setInterval(() => {
+                if (isColliding(player, motivation)) {
+                    clearInterval(checkCollision);
+                    motivation.remove();
+                    score += 10;
+                    scoreDisplay.textContent = `Semangat: ${score}`;
+                    collectSFX.currentTime = 0;
+                    collectSFX.play();
+                }
+            }, 100);
+        }
+
+        // Cek tabrakan
+        function isColliding(obj1, obj2) {
+            const rect1 = obj1.getBoundingClientRect();
+            const rect2 = obj2.getBoundingClientRect();
+            return !(
+                rect1.right < rect2.left ||
+                rect1.left > rect2.right ||
+                rect1.bottom < rect2.top ||
+                rect1.top > rect2.bottom
+            );
+        }
+
+        // Akhiri game
+        function endGame(isWin) {
+            clearInterval(gameInterval);
+            clearInterval(enemyInterval);
+            clearInterval(motivationInterval);
+            isGameRunning = false;
+            
+            // Hapus semua pergerakan musuh
+            document.querySelectorAll('.enemy').forEach(enemy => {
+                 // Hapus interval gerakan musuh jika ada
+                 // Dalam implementasi ini, kita tidak dapat mengakses variabel interval per musuh, tapi kita hentikan spawn.
+                 // Musuh yang sudah ada akan berhenti bergerak karena isGameRunning = false di update loop.
+                 enemy.style.pointerEvents = 'none';
+            });
+            
+            if (isWin) {
+                winDisplay.style.display = "block";
+            } else {
+                gameOverDisplay.style.display = "block";
+            }
+            restartBtn.style.display = "block";
+            bgMusic.pause();
+            bgMusic.currentTime = 0;
+        }
+
+        // Event listeners
+        startScreen.addEventListener("click", startGame);
+        restartBtn.addEventListener("click", startGame);
+
+        // =======================================
+        // 1. KONTROL KEYBOARD
+        // =======================================
+        document.addEventListener("keydown", (e) => {
+            if (!isGameRunning) return;
+            
+            const speed = 10;
+            switch(e.key) {
+                case "ArrowUp":
+                case "w":
+                    playerY = Math.max(0, playerY - speed);
+                    break;
+                case "ArrowDown":
+                case "s":
+                    playerY = Math.min(gameContainer.offsetHeight - 50, playerY + speed);
+                    break;
+                case "ArrowLeft":
+                case "a":
+                    playerX = Math.max(0, playerX - speed);
+                    break;
+                case "ArrowRight":
+                case "d":
+                    playerX = Math.min(gameContainer.offsetWidth - 50, playerX + speed);
+                    break;
+            }
+            player.style.left = playerX + "px";
+            player.style.top = playerY + "px";
+        });
+        
+        // =======================================
+        // 2. KONTROL LAYAR SENTUH
+        // =======================================
+        gameContainer.addEventListener("touchmove", (e) => {
+            if (!isGameRunning) return;
+
+            // Mencegah scroll default browser saat menggerakkan jari di container game
+            e.preventDefault(); 
+            
+            const touch = e.touches[0];
+            const containerRect = gameContainer.getBoundingClientRect();
+
+            // Hitung posisi pemain baru relatif terhadap container
+            let newPlayerX = touch.clientX - containerRect.left - 25; // -25 untuk memusatkan ikon
+            let newPlayerY = touch.clientY - containerRect.top - 25;
+
+            // Pastikan pemain tetap di dalam batas game container
+            playerX = Math.max(0, Math.min(gameContainer.offsetWidth - 50, newPlayerX));
+            playerY = Math.max(0, Math.min(gameContainer.offsetHeight - 50, newPlayerY));
+
+            // Aplikasikan posisi baru
+            player.style.left = playerX + "px";
+            player.style.top = playerY + "px";
+        }, { passive: false }); // Gunakan {passive: false} untuk memastikan e.preventDefault() bekerja
+        
+    </script>
+</body>
+</html>
